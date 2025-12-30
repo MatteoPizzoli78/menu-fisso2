@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menu Fisso App</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root { --primary: #e67e22; --dark: #2c3e50; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; display: flex; flex-direction: column; height: 100vh; background: #f8f9fa; }
+        
+        /* Layout Mobile First */
+        #map { flex-grow: 1; width: 100%; }
+        
+        .panel { padding: 15px; background: white; border-top: 3px solid var(--primary); box-shadow: 0 -2px 10px rgba(0,0,0,0.1); }
+        
+        .btn { background: var(--primary); color: white; border: none; padding: 12px; border-radius: 8px; width: 100%; font-weight: bold; margin-bottom: 10px; cursor: pointer; }
+        .btn-geo { background: #3498db; }
+        
+        input, select { width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        
+        .preview-img { width: 100%; height: 150px; object-fit: cover; border-radius: 8px; display: none; margin: 10px 0; }
+    </style>
+</head>
+<body>
+
+    <div id="map"></div>
+
+    <div class="panel">
+        <button class="btn btn-geo" onclick="trovaMiaPosizione()">📍 Trova la mia posizione</button>
+        
+        <input type="text" id="nome" placeholder="Nome Ristorante">
+        <input type="number" id="prezzo" placeholder="Prezzo Menu (€)">
+        
+        <label style="font-size: 0.8em; color: #666;">📸 Carica foto del menu/lavagna:</label>
+        <input type="file" id="fotoMenu" accept="image/*" onchange="anteprimaFoto(this)">
+        <img id="preview" class="preview-img">
+        
+        <input type="hidden" id="lat">
+        <input type="hidden" id="lng">
+        
+        <button class="btn" onclick="salvaRistorante()">Invia Segnalazione</button>
+        
+        <div id="filtroBox">
+            <small>Filtra per prezzo: <b id="valPrezzo">50</b>€</small>
+            <input type="range" min="5" max="50" value="50" oninput="aggiornaFiltro(this.value)">
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const map = L.map('map').setView([45.4642, 9.1900], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+        let datiRistoranti = JSON.parse(localStorage.getItem('appMenuFisso')) || [];
+        let fotoBase64 = "";
+
+        // Funzione per gestire l'anteprima della foto
+        function anteprimaFoto(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('preview').src = e.target.result;
+                    document.getElementById('preview').style.display = 'block';
+                    fotoBase64 = e.target.result; // Salviamo l'immagine in formato testo
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function trovaMiaPosizione() {
+            navigator.geolocation.getCurrentPosition(p => {
+                const {latitude, longitude} = p.coords;
+                document.getElementById('lat').value = latitude;
+                document.getElementById('lng').value = longitude;
+                map.setView([latitude, longitude], 16);
+                L.marker([latitude, longitude]).addTo(map).bindPopup("Sei qui!").openPopup();
+            });
+        }
+
+        function salvaRistorante() {
+            const nome = document.getElementById('nome').value;
+            const prezzo = document.getElementById('prezzo').value;
+            const lat = document.getElementById('lat').value;
+            const lng = document.getElementById('lng').value;
+
+            if(!lat) { alert("Usa prima il tasto 'Trova posizione'"); return; }
+
+            const nuovo = { nome, prezzo, lat, lng, foto: fotoBase64 };
+            datiRistoranti.push(nuovo);
+            localStorage.setItem('appMenuFisso', JSON.stringify(datiRistoranti));
+            
+            alert("Ristorante aggiunto!");
+            location.reload(); // Ricarica per vedere i marker aggiornati
+        }
+
+        // Mostra i marker salvati
+        datiRistoranti.forEach(r => {
+            const popupContent = `
+                <b>${r.nome}</b><br>
+                Prezzo: ${r.prezzo}€<br>
+                ${r.foto ? `<img src="${r.foto}" style="width:100px; border-radius:5px;">` : ''}
+            `;
+            L.marker([r.lat, r.lng]).addTo(map).bindPopup(popupContent);
+        });
+
+        function aggiornaFiltro(v) {
+            document.getElementById('valPrezzo').innerText = v;
+            // Qui potresti aggiungere la logica per nascondere i marker che superano v
+        }
+    </script>
+</body>
+</html>
